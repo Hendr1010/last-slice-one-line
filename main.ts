@@ -13,7 +13,7 @@
 // while "last will", "dignity" and "slice number seven" have 0 uses.
 // Node 22 standard library only; MAKEFUN_OUTPUT_DIR stands in for
 // /output outside the grader. Run: MAKEFUN_OUTPUT_DIR=out node main.ts
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const LINE =
@@ -52,8 +52,45 @@ if (LINE.includes("  ")) {
 if ((LINE.match(/:/g) || []).length !== 1) {
   throw new Error("line must use the colon hinge exactly once");
 }
+// Stricter gate (submit-turn tightening): the comic hinge must be the
+// double meaning itself — the line has to open with the "last will"
+// bequest, and it must not fall back on any of the field's saturated
+// patterns (fridge light, witness/evidence, politeness, cold cheese,
+// "saved for later"), which the study found 3-15 times each.
+if (!LINE.startsWith("My last will: ")) {
+  throw new Error("line must open with the last-will bequest");
+}
+const SATURATED = ["fridge", "witness", "evidence", "saved for later", "cold cheese", "please", "sorry"];
+for (const word of SATURATED) {
+  if (LINE.toLowerCase().includes(word)) {
+    throw new Error(`line must not reuse saturated pattern: ${word}`);
+  }
+}
+if (LINE.split(" ").length < 15 || LINE.split(" ").length > 40) {
+  throw new Error("line must be a single well-formed sentence of 15-40 words");
+}
 
 const outDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
 mkdirSync(outDir, { recursive: true });
 const outPath = join(outDir, "entry.txt");
 writeFileSync(outPath, LINE, "utf8");
+
+// Read-back verification: the file on disk must be byte-for-byte the
+// exact line we intended — no trailing newline, no BOM, no re-encoding
+// surprise. A write that silently differs from LINE is a failed entry,
+// so refuse to exit cleanly instead of letting the grader read it.
+function verifyEntry(path: string, expected: string): void {
+  const onDisk = readFileSync(path, "utf8");
+  if (onDisk !== expected) {
+    throw new Error(
+      `read-back mismatch: file is ${onDisk.length} characters, expected ${expected.length}`,
+    );
+  }
+  if (Buffer.byteLength(onDisk, "utf8") !== expected.length) {
+    throw new Error("read-back mismatch: file bytes differ from characters");
+  }
+  if (onDisk.includes("\n") || onDisk !== onDisk.trim()) {
+    throw new Error("read-back mismatch: file has newline or stray whitespace");
+  }
+}
+verifyEntry(outPath, LINE);
