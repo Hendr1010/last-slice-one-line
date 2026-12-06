@@ -69,6 +69,20 @@ for (const word of SATURATED) {
 if (LINE.split(" ").length < 15 || LINE.split(" ").length > 40) {
   throw new Error("line must be a single well-formed sentence of 15-40 words");
 }
+// Structure lock (submit-turn tightening, second revision): the joke only
+// works as a will with all three bequests in place — crust to the dog,
+// cheese left in the box, dignity gone with slice seven — and the punch
+// must stay anchored on "slice number seven" as the final words. Refuse
+// any edit that drops a bequest or moves the punch off the ending.
+const BEQUESTS = ["crust", "cheese", "dignity", "slice number seven"];
+for (const part of BEQUESTS) {
+  if (!LINE.toLowerCase().includes(part)) {
+    throw new Error(`line must keep its bequest: missing "${part}"`);
+  }
+}
+if (!LINE.endsWith("with slice number seven.")) {
+  throw new Error("line must end on the punch: 'with slice number seven.'");
+}
 
 const outDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
 mkdirSync(outDir, { recursive: true });
